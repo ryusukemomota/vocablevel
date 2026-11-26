@@ -23,6 +23,9 @@ FREQ_URL = "https://norvig.com/ngrams/count_1w.txt"
 MAX_RANK = 40000
 MAX_LEVELS = 12
 MAX_MEANING_LEN = 10
+# Quality gate: every non-override candidate must be a strong-priority entry (news1/ichi1/spec1/gai1)
+# whose first gloss is the word. Weaker candidates produced archaic or unrelated meanings.
+STRICT_RANK = 40000
 XML_LANG = '{http://www.w3.org/XML/1998/namespace}lang'
 
 # v2 exclusions (Japanese loanwords) and stopword-style words.
@@ -160,7 +163,8 @@ def parse_jmdict(path, freq):
                 c = cands[eng].get(form)
                 if c is None or score > c['score']:
                     cands[eng][form] = {'meaning': form, 'score': score,
-                                        'pos': pos_of(pos_texts) or 'noun'}
+                                        'pos': pos_of(pos_texts) or 'noun',
+                                        'strong': any(p in PRI_STRONG for p in all_pri) and gi == 0 and si == 0}
         elem.clear()
     return cands
 
@@ -224,6 +228,8 @@ def main():
                 ok.append(c)
         ok.sort(key=lambda c: (-c['score'], c['meaning']))
         good = [c for c in ok if c['score'] >= args.threshold]
+        if rank <= STRICT_RANK:
+            good = [c for c in good if c['strong']]
         if not good:
             reasons['low_score' if ok else ('rejected_' + sorted(rr)[0])].append(w)
             continue
