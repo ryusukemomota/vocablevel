@@ -20,6 +20,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "amplify_outputs.json"],
-  "references": [{ "path": "./tsconfig.node.json" }]
+  "include": ["src", "data/vocabulary/words.json"]
 }

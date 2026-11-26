@@ -1,9 +1,12 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQuizContext } from '../context/QuizContext';
+import { loadHistory } from '../lib/localHistory';
 
 export default function ResultsPage() {
-  const { result, isLoading } = useQuizContext();
+  const { result: liveResult, isLoading } = useQuizContext();
+  const { sessionId } = useParams();
   const navigate = useNavigate();
+  const result = sessionId ? loadHistory().find((r) => r.sessionId === sessionId) ?? null : liveResult;
 
   if (isLoading || !result) {
     return (

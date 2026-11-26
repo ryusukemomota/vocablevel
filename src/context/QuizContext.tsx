@@ -1,14 +1,10 @@
 import { createContext, useContext, useState, useCallback, useRef, type ReactNode } from 'react';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../amplify/data/resource';
+import { loadWordsByLevel, type WordData } from '../lib/words';
+import { saveResult } from '../lib/localHistory';
 
-function getClient() {
-  return generateClient<Schema>();
-}
 
 const TOTAL_QUESTIONS = 50;
 
-interface WordData { id: string; word: string; meaning: string; level: number; }
 interface Question { word: string; meaning: string; choices: string[]; questionType: 'EN_TO_JP' | 'JP_TO_EN'; wordId: string; correctAnswer: string; }
 interface Progress { current: number; total: number; correctCount: number; }
 interface Feedback { isCorrect: boolean; correctAnswer: string; }
@@ -23,7 +19,7 @@ function selectTargetLevel(est: number) { const base = Math.round(est); const v 
 
 function buildChoices(correct: WordData, pool: WordData[], qType: 'EN_TO_JP'|'JP_TO_EN'): string[] {
   const ans = qType === 'EN_TO_JP' ? correct.meaning : correct.word;
-  const dist = pool.filter(w => w.id !== correct.id).sort(() => Math.random()-0.5).slice(0,4).map(w => qType === 'EN_TO_JP' ? w.meaning : w.word);
+  const dist = pool.filter(w => w.id !== correct.id && (qType === 'EN_TO_JP' ? w.meaning !== correct.meaning : w.word !== correct.word)).sort(() => Math.random()-0.5).slice(0,4).map(w => qType === 'EN_TO_JP' ? w.meaning : w.word);
   return [ans, ...dist].sort(() => Math.random()-0.5);
 }
 
@@ -51,28 +47,7 @@ export function QuizProvider({ children }: { children: ReactNode }) {
   const cacheRef = useRef<Map<number, WordData[]>>(new Map());
 
   const fetchWords = useCallback(async (level: number): Promise<WordData[]> => {
-    // Load ALL words on first call, then filter by level from cache
-    if (cacheRef.current.size === 0) {
-      let allWords: WordData[] = [];
-      let nextToken: string | null = null;
-      // Paginate through all words
-      do {
-        const res = await getClient().models.Word.list({ 
-          limit: 1000,
-          ...(nextToken ? { nextToken } : {}),
-        });
-        const words = (res.data || []).map(w => ({ id: w.id, word: w.word, meaning: w.meaning, level: w.level }));
-        allWords.push(...words);
-        nextToken = res.nextToken ?? null;
-      } while (nextToken);
-      
-      // Group by level and cache
-      for (const w of allWords) {
-        if (!cacheRef.current.has(w.level)) cacheRef.current.set(w.level, []);
-        cacheRef.current.get(w.level)!.push(w);
-      }
-      console.log(`Loaded ${allWords.length} words across ${cacheRef.current.size} levels`);
-    }
+    if (cacheRef.current.size === 0) cacheRef.current = await loadWordsByLevel();
     return cacheRef.current.get(level) || [];
   }, []);
 
@@ -129,10 +104,8 @@ export function QuizProvider({ children }: { children: ReactNode }) {
     levelRef.current = selfAssessedLevel;
     answersRef.current = [];
     usedRef.current = new Set();
-    cacheRef.current = new Map();
     try {
-      const sr = await getClient().models.QuizSession.create({ status: 'IN_PROGRESS', selfAssessedLevel, currentEstimatedLevel: selfAssessedLevel, totalQuestions: TOTAL_QUESTIONS, currentQuestionIndex: 0, correctCount: 0, startedAt: new Date().toISOString() });
-      setSessionId(sr.data!.id);
+      setSessionId(crypto.randomUUID());
       const q = await getNextQuestion(selfAssessedLevel);
       if (q) { setCurrentQuestion(q); setProgress({ current: 1, total: TOTAL_QUESTIONS, correctCount: 0 }); }
     } catch (err) { console.error('startQuiz error:', err); }
@@ -152,7 +125,6 @@ export function QuizProvider({ children }: { children: ReactNode }) {
       const newCC = progress.correctCount + (isCorrect ? 1 : 0);
       answersRef.current.push({ level: Math.round(levelRef.current), isCorrect });
 
-      getClient().models.QuizAnswer.create({ sessionId, questionIndex: idx, wordId: currentQuestion.wordId, questionType: currentQuestion.questionType, selectedAnswer: selectedChoice, correctAnswer: currentQuestion.correctAnswer, isCorrect, wordLevel: Math.round(levelRef.current), answeredAt: new Date().toISOString() });
 
       const newIdx = idx + 1;
       const done = newIdx >= TOTAL_QUESTIONS;
@@ -168,8 +140,7 @@ export function QuizProvider({ children }: { children: ReactNode }) {
           const vocab=hp*1000; const acc=newCC/TOTAL_QUESTIONS;
           const advice=generateAdvice(vocab);
           setResult({sessionId,estimatedVocabulary:vocab,accuracy:acc,confidenceScore:0.7,levelBreakdown:bd,weakCategories:[],advice});
-          await getClient().models.UserResult.create({sessionId,estimatedVocabulary:vocab,accuracy:acc,confidenceScore:0.7,levelBreakdown:JSON.stringify(bd),weakCategories:[],advice:JSON.stringify(advice),completedAt:new Date().toISOString()});
-          await getClient().models.QuizSession.update({id:sessionId,status:'COMPLETED',completedAt:new Date().toISOString(),correctCount:newCC,currentQuestionIndex:newIdx,currentEstimatedLevel:levelRef.current});
+          saveResult({sessionId,estimatedVocabulary:vocab,accuracy:acc,confidenceScore:0.7,levelBreakdown:bd,weakCategories:[],advice});
         } else {
           const nq = await getNextQuestion(levelRef.current);
           if (nq) { setCurrentQuestion(nq); setProgress({current:newIdx+1,total:TOTAL_QUESTIONS,correctCount:newCC}); }

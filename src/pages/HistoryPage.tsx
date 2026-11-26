@@ -1,30 +1,18 @@
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
-import { useResults } from '../hooks/useResults';
+import { loadHistory } from '../lib/localHistory';
 
 export default function HistoryPage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const { history, progressData, isLoading, fetchHistory } = useResults();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      navigate('/auth');
-      return;
-    }
-    if (isAuthenticated) {
-      fetchHistory();
-    }
-  }, [isAuthenticated, authLoading, fetchHistory, navigate]);
-
-  if (authLoading || isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-gray-500">読み込み中...</p>
-      </div>
-    );
-  }
+  const history = useMemo(() => loadHistory(), []);
+  const progressData = useMemo(
+    () =>
+      [...history].reverse().map((r) => ({
+        date: new Date(r.completedAt).toLocaleDateString('ja-JP'),
+        estimatedVocabulary: r.estimatedVocabulary,
+      })),
+    [history],
+  );
 
   return (
     <div className="mx-auto max-w-lg px-4 py-8">

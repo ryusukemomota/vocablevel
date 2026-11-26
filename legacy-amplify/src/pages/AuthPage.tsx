@@ -1,16 +1,27 @@
-import { Authenticator } from '@aws-amplify/ui-react';
+import { useEffect } from 'react';
+import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { useNavigate } from 'react-router-dom';
 
-export default function AuthPage() {
+function AuthRedirect() {
+  const { authStatus } = useAuthenticator();
   const navigate = useNavigate();
 
+  useEffect(() => {
+    if (authStatus === 'authenticated') {
+      navigate('/');
+    }
+  }, [authStatus, navigate]);
+
+  return null;
+}
+
+export default function AuthPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-[calc(100vh-56px)] items-center justify-center px-4">
       <div className="w-full max-w-md">
         <h1 className="mb-6 text-center text-2xl font-bold text-gray-800">ログイン / 登録</h1>
         <Authenticator
-          socialProviders={['google']}
           signUpAttributes={['email']}
           components={{
             Header() {
@@ -22,12 +33,7 @@ export default function AuthPage() {
             },
           }}
         >
-          {({ user }) => {
-            if (user) {
-              navigate('/');
-            }
-            return null;
-          }}
+          <AuthRedirect />
         </Authenticator>
       </div>
     </div>
