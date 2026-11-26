@@ -1,0 +1,36 @@
+threshold=8 max_rank=40000
+total=7733
+level 1: 645
+level 2: 645
+level 3: 645
+level 4: 645
+level 5: 645
+level 6: 644
+level 7: 644
+level 8: 644
+level 9: 644
+level 10: 644
+level 11: 644
+level 12: 644
+drops by reason (rank<=40000):
+  duplicate_meaning: 1529
+  low_score: 6421
+  no_jmdict_entry: 21620
+  override_excluded: 7
+  rejected_katakana_only: 2342
+  rejected_latin_greek: 234
+  rejected_too_long: 66
+  stopword_or_loanword: 48
+problem examples:
+  information: 情報
+  see: 見る
+  now: 今
+  page: ページ
+  can: (excluded: override_excluded)
+  free: 自由な
+  corrupt: 腐敗した
+  damned: (excluded: override_excluded)
+  affected: (excluded: override_excluded)
+  trips: (excluded: override_excluded)
+  chi: (excluded: override_excluded)
+  wording: 言葉遣い
