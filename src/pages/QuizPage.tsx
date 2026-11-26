@@ -1,12 +1,24 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuizContext } from '../context/QuizContext';
+import { canVibrate, loadEffectsEnabled, saveEffectsEnabled, vibrateWrong } from '../lib/feedbackEffects';
 
 export default function QuizPage() {
   const { currentQuestion, progress, feedback, isLoading, isComplete, sessionId, submitAnswer } = useQuizContext();
   const navigate = useNavigate();
   const [selected, setSelected] = useState<string | null>(null);
 
+  const [effectsOn, setEffectsOn] = useState(loadEffectsEnabled);
+  const toggleEffects = () => {
+    setEffectsOn((v) => {
+      saveEffectsEnabled(!v);
+      return !v;
+    });
+  };
+  useEffect(() => {
+    if (feedback && !feedback.isCorrect && effectsOn) vibrateWrong();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedback]);
   useEffect(() => {
     if (isComplete && sessionId) {
       navigate(`/results/${sessionId}`);
@@ -40,10 +52,30 @@ export default function QuizPage() {
       </div>
 
       {/* Question Type Label */}
-      <div className="mb-4 text-center">
+      <div className="relative mb-4 text-center">
         <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
           {isEnToJp ? '英語 → 日本語' : '日本語 → 英語'}
         </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={effectsOn}
+          onClick={toggleEffects}
+          data-testid="quiz-effects-toggle"
+          title={canVibrate() ? '不正解時の揺れと振動' : '不正解時の揺れ（この端末は振動非対応）'}
+          className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-1 text-xs text-gray-600"
+        >
+          <span aria-hidden="true">{effectsOn ? '📳' : '🔕'}</span>
+          <span>{canVibrate() ? '揺れ・振動' : '揺れ'}</span>
+          <span
+            aria-hidden="true"
+            className={`relative inline-block h-4 w-7 rounded-full transition-colors ${effectsOn ? 'bg-primary-500' : 'bg-gray-300'}`}
+          >
+            <span
+              className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${effectsOn ? 'left-3.5' : 'left-0.5'}`}
+            />
+          </span>
+        </button>
       </div>
 
       {/* Question Word */}
@@ -68,7 +100,7 @@ export default function QuizPage() {
           const state = isAnswer
             ? 'border-green-500 bg-green-50 text-green-800'
             : isWrongPick
-              ? 'border-red-500 bg-red-50 text-red-800'
+              ? `border-red-500 bg-red-50 text-red-800 ${effectsOn ? 'motion-safe:animate-shake-strong' : ''}`
               : feedback !== null
                 ? 'border-gray-200 bg-white opacity-60'
                 : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-primary-50 active:scale-[0.98]';

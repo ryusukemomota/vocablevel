@@ -23,11 +23,19 @@ export default {
       animation: {
         'fade-in': 'fadeIn 0.3s ease-in-out',
         'slide-up': 'slideUp 0.3s ease-out',
+        'shake-strong': 'shakeStrong 0.6s cubic-bezier(.36,.07,.19,.97) both',
       },
       keyframes: {
         fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
+        },
+        shakeStrong: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '10%, 50%, 90%': { transform: 'translateX(-10px)' },
+          '30%, 70%': { transform: 'translateX(10px)' },
+          '20%, 60%': { transform: 'translateX(-7px)' },
+          '40%, 80%': { transform: 'translateX(7px)' },
         },
         slideUp: {
           '0%': { transform: 'translateY(10px)', opacity: '0' },
