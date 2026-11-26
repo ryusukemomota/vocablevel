@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuizContext } from '../context/QuizContext';
 
 export default function QuizPage() {
   const { currentQuestion, progress, feedback, isLoading, isComplete, sessionId, submitAnswer } = useQuizContext();
   const navigate = useNavigate();
+  const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
     if (isComplete && sessionId) {
@@ -55,34 +56,42 @@ export default function QuizPage() {
         </p>
       </div>
 
-      {/* Feedback Overlay */}
-      {feedback && (
-        <div
-          data-testid="quiz-feedback"
-          className={`mb-4 animate-fade-in rounded-lg p-4 text-center ${
-            feedback.isCorrect ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
-          }`}
-        >
-          <p className="text-lg font-bold">{feedback.isCorrect ? '正解！' : '不正解'}</p>
-          {!feedback.isCorrect && (
-            <p className="mt-1 text-sm">正解: {feedback.correctAnswer}</p>
-          )}
-        </div>
-      )}
-
+      {/* Feedback for screen readers (visual feedback is shown on the choices, so layout does not shift) */}
+      <div data-testid="quiz-feedback" role="status" className="sr-only">
+        {feedback ? (feedback.isCorrect ? '正解！' : `不正解 正解: ${feedback.correctAnswer}`) : ''}
+      </div>
       {/* Choices */}
       <div className="space-y-3" data-testid="quiz-choices">
-        {currentQuestion.choices.map((choice, index) => (
-          <button
-            key={`${progress.current}-${index}`}
-            data-testid={`quiz-choice-${index}`}
-            onClick={() => submitAnswer(choice)}
-            disabled={isLoading || feedback !== null}
-            className="w-full rounded-lg border-2 border-gray-200 bg-white p-4 text-left text-lg transition hover:border-primary-300 hover:bg-primary-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {choice}
-          </button>
-        ))}
+        {currentQuestion.choices.map((choice, index) => {
+          const isAnswer = feedback !== null && choice === feedback.correctAnswer;
+          const isWrongPick = feedback !== null && !feedback.isCorrect && choice === selected && !isAnswer;
+          const state = isAnswer
+            ? 'border-green-500 bg-green-50 text-green-800'
+            : isWrongPick
+              ? 'border-red-500 bg-red-50 text-red-800'
+              : feedback !== null
+                ? 'border-gray-200 bg-white opacity-60'
+                : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-primary-50 active:scale-[0.98]';
+          return (
+            <button
+              key={`${progress.current}-${index}`}
+              data-testid={`quiz-choice-${index}`}
+              onClick={() => {
+                setSelected(choice);
+                submitAnswer(choice);
+              }}
+              disabled={isLoading || feedback !== null}
+              className={`flex w-full items-center justify-between gap-2 rounded-lg border-2 p-4 text-left text-lg transition disabled:cursor-not-allowed ${state}`}
+            >
+              <span>{choice}</span>
+              {(isAnswer || isWrongPick) && (
+                <span aria-hidden="true" className="shrink-0 text-sm font-bold">
+                  {isAnswer ? (feedback.isCorrect ? '✓ 正解' : '✓ 正解はこちら') : '✗ 不正解'}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
